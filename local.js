@@ -11,7 +11,8 @@ const ready=(async()=>{const o=indexedDB.open('klaser',1);o.onupgradeneeded=()=>
  navigator.storage?.persist?.().catch(()=>{});return true})().catch(()=>false);
 const tell=p=>subs.filter(s=>!p||p===s.p||p.startsWith(s.p+'/')).forEach(s=>s.f());
 const sub=(p,f)=>{subs.push({p,f});setTimeout(f)};
-const db={doc:p=>({set:d=>wr('docs',s=>s.put(d,p)).then(()=>{docs[p]=d;tell(p)},fail),delete:()=>wr('docs',s=>s.delete(p)).then(()=>{delete docs[p];tell(p)},fail),onSnapshot:n=>sub(p,()=>n({exists:p in docs,data:()=>docs[p],metadata:{fromCache:false}}))}),
+const db={batch:o=>wr('docs',s=>o.forEach(([p,d])=>d?s.put(d,p):s.delete(p))).then(()=>{for(const [p,d] of o)d?docs[p]=d:delete docs[p];tell()},fail),
+ doc:p=>({set:d=>wr('docs',s=>s.put(d,p)).then(()=>{docs[p]=d;tell(p)},fail),delete:()=>wr('docs',s=>s.delete(p)).then(()=>{delete docs[p];tell(p)},fail),onSnapshot:n=>sub(p,()=>n({exists:p in docs,data:()=>docs[p],metadata:{fromCache:false}}))}),
  collection:c=>({onSnapshot:n=>sub(c,()=>n({docs:Object.keys(docs).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>docs[k]})),metadata:{fromCache:false}}))})};
 const assets={upload:async b=>{const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await wr('blobs',s=>s.put(b,id)).catch(fail);setUrl(id,b);return{id}},delete:id=>wr('blobs',s=>s.delete(id)).then(()=>{URL.revokeObjectURL(urls[id]);delete urls[id]})};
 const b64=b=>new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});
@@ -47,6 +48,6 @@ window.KOPIA={key:getKey,setKey:k=>{try{k?localStorage.setItem('klucz',k):localS
   const d=new Date;return new File(parts,`klaser-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,{type:'application/json'})},
  async read(f){const j=JSON.parse(await f.text());if(j.klaser!==1||typeof j.docs!=='object')throw 0;
   for(const [k,v] of Object.entries(j.blobs||{})){const b=new Blob([Uint8Array.from(atob(v),c=>c.charCodeAt(0))],{type:'image/jpeg'});await wr('blobs',s=>s.put(b,k));setUrl(k,b)}
-  await wr('docs',s=>{for(const [k,v] of Object.entries(j.docs))if(/^(cards|sets|app)\/[\w-]+$/.test(k)){s.put(v,k);docs[k]=v}});tell()}};
+  await wr('docs',s=>{for(const [k,v] of Object.entries(j.docs))if(/^(cards|sets|app|teams|trades)\/[\w-]+$/.test(k)){s.put(v,k);docs[k]=v}});tell()}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
